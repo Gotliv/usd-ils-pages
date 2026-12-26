@@ -239,3 +239,64 @@ async function init(){
  show();sync(true);setInterval(()=>sync(true),3600000)
 }
 init()
+
+// Chart appearance is local to this browser. Theme defaults remain dynamic.
+function setupAppearance(){
+ const root=document.documentElement, legend=$('rate-key').parentElement
+ const keys=['local','global','dot'], names=['מקומי','עולמי','שער בסוף התקופה (ציר ימני)']
+ const spans=[...legend.children], storageKey='fx-appearance-v1'
+ const editor=document.createElement('dialog')
+ editor.id='appearance'
+ editor.setAttribute('aria-labelledby','style-title')
+ editor.innerHTML=`<style>
+ #appearance{width:430px;color:var(--ink);padding:22px;box-sizing:border-box;border-radius:14px}
+ #appearance .appearance-row{display:grid;grid-template-columns:1fr 46px;gap:12px;margin-top:14px;align-items:end}
+ #appearance label{font-size:13px;color:var(--muted);min-width:0}
+ #appearance input{display:block;margin:4px 0 0;height:40px;width:100%;box-sizing:border-box}
+ #appearance input[type=color]{padding:3px;cursor:pointer}
+ #appearance .flex{margin-top:22px;gap:8px}
+ #appearance button{font-size:13px}
+ #appearance .save-style{background:var(--ink);color:var(--paper)}
+ #appearance-open{margin-inline-start:auto;font-size:12px;padding:4px 10px;min-height:30px;height:auto}
+ @media print{#appearance-open,#appearance{display:none}}
+ </style>
+ <h2 id="style-title">צבעים ומקרא</h2>
+ ${['גורמים מקומיים','גורמים עולמיים','שער בסוף התקופה'].map((label,i)=>`<div class="appearance-row"><label>${label}<input maxlength="38" id="label-${i}" dir="auto" placeholder="${names[i]}"></label><input type="color" id="paint-${i}" aria-label="צבע עבור ${label}"></div>`).join('')}
+ <div class="flex"><button id="reset-style">איפוס לברירת המחדל</button><div class="actions"><button id="cancel-style">ביטול</button><button class="save-style" id="save-style">שמירה</button></div></div>`
+ document.body.append(editor)
+ legend.insertAdjacentHTML('beforeend','<button id="appearance-open">צבעים ומקרא</button>')
+ let prefs={}
+ try{prefs=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
+ function apply(){
+  keys.forEach((key,i)=>{
+   const entry=prefs[key]||{},prop='--'+key
+   if(/^#[0-9a-f]{6}$/i.test(entry.paint))root.style.setProperty(prop,entry.paint)
+   else root.style.removeProperty(prop)
+   spans[i].lastChild.textContent=typeof entry.label==='string'&&entry.label.trim()?entry.label.slice(0,38):names[i]
+  })
+  $('tip').hidden=true
+  if(daily.length)draw()
+ }
+ function fill(){
+  keys.forEach((key,i)=>{
+   $('label-'+i).value=spans[i].lastChild.textContent
+   $('paint-'+i).value=getComputedStyle(root).getPropertyValue('--'+key).trim()
+  })
+ }
+ apply()
+ $('appearance-open').onclick=()=>{fill();editor.showModal()}
+ $('cancel-style').onclick=()=>editor.close()
+ function save(){
+  try{localStorage.setItem(storageKey,JSON.stringify(prefs))}catch{}
+  apply();editor.close()
+ }
+ $('reset-style').onclick=()=>{prefs={};save()}
+ $('save-style').onclick=()=>{
+  keys.forEach((key,i)=>{
+   const paint=$('paint-'+i).value, previous=getComputedStyle(root).getPropertyValue('--'+key).trim()
+   prefs[key]={label:$('label-'+i).value.trim(),paint:paint===previous?prefs[key]?.paint:paint}
+  })
+  save()
+ }
+}
+setupAppearance()
